@@ -375,7 +375,10 @@ def _describe_tables(blocks: list[str | Table]) -> None:
 
 
 def _caption(before: list[str | Table]) -> str:
-    """Take the short lines just above a Table, or the last sentence of a long paragraph."""
+    """Take the short lines just above a Table, or the last sentence of a long paragraph.
+
+    Further up, a line that ends in a full stop belongs to the text before.
+    """
     lines: list[str] = []
     for block in reversed(before):
         if not isinstance(block, str) or len(lines) == MAX_CAPTION_BLOCKS:
@@ -383,6 +386,8 @@ def _caption(before: list[str | Table]) -> str:
         if len(block) > MAX_CAPTION_BLOCK_LENGTH:
             if not lines:
                 lines.append(re.split(r"(?<=[.!?])\s+(?=[A-Z])", block)[-1])
+            break
+        if lines and block.endswith("."):
             break
         lines.append(block)
     return "\n".join(reversed(lines))

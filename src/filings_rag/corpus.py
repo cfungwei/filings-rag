@@ -5,17 +5,24 @@ from itertools import takewhile
 
 from filings_rag import edgar
 
+
+@dataclass(frozen=True)
+class Company:
+    name: str
+    cik: int  # The SEC's number for the company
+
+
 COMPANIES = {
-    "AAPL": 320193,
-    "MSFT": 789019,
-    "NVDA": 1045810,
-    "GOOGL": 1652044,
-    "AMZN": 1018724,
-    "META": 1326801,
-    "AVGO": 1730168,
-    "ORCL": 1341439,
-    "CRM": 1108524,
-    "AMD": 2488,
+    "AAPL": Company("Apple", 320193),
+    "MSFT": Company("Microsoft", 789019),
+    "NVDA": Company("Nvidia", 1045810),
+    "GOOGL": Company("Alphabet", 1652044),
+    "AMZN": Company("Amazon", 1018724),
+    "META": Company("Meta", 1326801),
+    "AVGO": Company("Broadcom", 1730168),
+    "ORCL": Company("Oracle", 1341439),
+    "CRM": Company("Salesforce", 1108524),
+    "AMD": Company("AMD", 2488),
 }
 FILING_YEARS = (2023, 2024, 2025)
 
@@ -27,18 +34,22 @@ class Filing:
     report: dict  # EDGAR's entry for the Filing
 
     @property
+    def name(self) -> str:
+        return f"{COMPANIES[self.ticker].name} ({self.ticker}) | {self.filing_year} Filing"
+
+    @property
     def url(self) -> str:
-        return edgar.filing_url(COMPANIES[self.ticker], self.report)
+        return edgar.filing_url(COMPANIES[self.ticker].cik, self.report)
 
     def html(self) -> bytes:
-        return edgar.filing_html(COMPANIES[self.ticker], self.report)
+        return edgar.filing_html(COMPANIES[self.ticker].cik, self.report)
 
 
 def filings(ticker: str) -> list[Filing]:
     """Return one company's Filings in the Corpus, oldest first."""
     reports = takewhile(
         lambda report: _filing_year(report) >= FILING_YEARS[0],
-        edgar.annual_reports(COMPANIES[ticker]),
+        edgar.annual_reports(COMPANIES[ticker].cik),
     )
     found = [Filing(ticker, _filing_year(report), report) for report in reports]
     found = sorted((f for f in found if f.filing_year in FILING_YEARS), key=lambda f: f.filing_year)

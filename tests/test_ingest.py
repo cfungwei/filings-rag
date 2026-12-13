@@ -6,9 +6,10 @@ from pathlib import Path
 import psycopg
 import pytest
 
+from filings_rag.chunk import Chunking
 from filings_rag.corpus import Filing
 from filings_rag.db import connect
-from filings_rag.ingest import add_filing, create_tables
+from filings_rag.ingest import add_chunks, add_filing, create_tables
 
 FIXTURE = Path(__file__).with_name("fixtures") / "aapl-20250927.htm.gz"
 REPORT = {
@@ -36,6 +37,18 @@ def test_a_second_run_adds_nothing(conn):
     assert added > 800
     assert add_filing(conn, filing) == 0
     assert conn.execute("SELECT count(*) FROM xbrl.fact").fetchone() == (added,)
+
+
+def test_chunks_are_added_once_for_each_setting(conn):
+    filing = Filing("AAPL", 2025, REPORT)
+    add_filing(conn, filing)
+    added = add_chunks(conn, filing, Chunking())
+    assert added > 100
+    assert add_chunks(conn, filing, Chunking()) == 0
+    assert add_chunks(conn, filing, Chunking(tables="rows")) > 100
+    conn.execute("SET LOCAL ROLE filings_app")
+    stored = conn.execute("SELECT count(*) FROM filings.chunk WHERE chunking = '500-0-markdown'")
+    assert stored.fetchone() == (added,)
 
 
 def test_scoring_can_look_up_a_product_figure(conn):

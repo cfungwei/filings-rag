@@ -102,7 +102,7 @@ def test_company_wide_facts_match_the_secs_data(ticker):
     """Sign, size, unit and dates. The SEC publishes only company-wide figures."""
     published = [
         (f"{taxonomy}:{concept}", unit, row)
-        for taxonomy, concepts in edgar.company_facts(corpus.COMPANIES[ticker])["facts"].items()
+        for taxonomy, concepts in edgar.company_facts(corpus.COMPANIES[ticker].cik)["facts"].items()
         for concept, detail in concepts.items()
         for unit, rows in detail["units"].items()
         for row in rows

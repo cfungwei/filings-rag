@@ -130,6 +130,22 @@ Scored on the Tuning split, changing one thing at a time:
 
 A change to parsing, chunking or the embedding model needs a new index snapshot, built locally.
 
+## Who does what
+
+The owner does the parts that decide whether the results can be trusted, and the parts an interviewer will ask about. Claude does the plumbing. The owner should still be able to explain every part.
+
+| Phase | Owner | Together | Claude |
+| --- | --- | --- | --- |
+| 1. Download and parse | Compare a few parsed Tables with the original pages | Chunking rules | Downloader, parser, XBRL facts, `ingest` |
+| 2. Gold set and baseline | Write the Gold set; write the first search query, recall@k and MRR | Choose the embedding model | Embedding script, a checker for the Gold set file, reviews |
+| 3. Answers | First draft of the prompt; first version of the answer metrics; hand-label 20 text Answers | Work out why 20 wrong Answers failed | Generator interface, citation check, logging, Judge, reviews |
+| 4. Experiments | Predict each result first, then choose the Configuration and write ADR 0007 | Read the results table | Experiment runner, hybrid search, reranker |
+| 5. Serve and deploy | Set the budget alert, run the deployment, record the demo | Security check before it goes live | API, page, AWS scripts, Gate |
+| 6. First results | Grade Held-out text Answers blind; draft the results and failure cases | Edit the README | Charts, confidence intervals |
+| 7. Fine-tuning | Choose the training companies and data mix; run the training; explain the result | Review samples of the training questions | Question generator, training and export scripts |
+
+Claude must not write Gold set questions or suggest their answers, and must not see Held-out results before the Configuration is final.
+
 ## Phases
 
 About 10–11 weeks at 10–15 hours a week. Phases 0–6 take about 7 and are a finished project on their own.
@@ -149,9 +165,10 @@ About 10–11 weeks at 10–15 hours a week. Phases 0–6 take about 7 and are a
 1. Download two or three Filings and inspect their sections and tables before writing the parser.
 2. Stay within the SEC's limit of 10 requests a second, and cache raw files. The SEC asks for a contact in the User-Agent: read it from an environment variable and never commit it.
 3. Split each Filing by Item and extract Tables with captions, units and Periods. Never split a Table without repeating its headers.
-4. Store Filing year and Period as separate fields.
-5. Load XBRL facts from the tags inside the Corpus Filings, and check them against the SEC's company-facts data.
-6. Test section splitting, table extraction and repeat runs on saved Filings.
+4. Cut Chunks of at most 500 tokens from whole paragraphs, without overlap and never across Items. Each Table is its own Chunk, with its notes, as Markdown. Every Chunk starts with its company, Filing year and Item. These are the starting values that Phase 4 tests.
+5. Store Filing year and Period as separate fields.
+6. Load XBRL facts from the tags inside the Corpus Filings, and check them against the SEC's company-facts data.
+7. Test section splitting, table extraction and repeat runs on saved Filings.
 
 ### Phase 2: Gold set and baseline (week 3)
 

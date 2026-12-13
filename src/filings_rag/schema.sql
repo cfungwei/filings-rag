@@ -23,3 +23,16 @@ CREATE TABLE IF NOT EXISTS xbrl.fact (
     decimals     integer,                   -- -6 is rounded to the nearest million, null is exact
     UNIQUE NULLS NOT DISTINCT (accession, concept, dimensions, unit, period_start, period_end)
 );
+
+-- Chunks made with different settings sit side by side, so they can be compared.
+CREATE TABLE IF NOT EXISTS filings.chunk (
+    id           bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    chunking     text NOT NULL,             -- Chunking.id, such as "500-0-markdown"
+    accession    text NOT NULL REFERENCES filings.filing ON DELETE CASCADE,
+    position     integer NOT NULL,          -- order within the Filing
+    item         text NOT NULL,             -- such as "1A"
+    table_number integer,                   -- null for text
+    caption      text,                      -- null for text
+    text         text NOT NULL,             -- what is searched and shown to the Generator
+    UNIQUE (chunking, accession, position)
+);
