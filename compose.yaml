@@ -1,0 +1,27 @@
+# The default passwords are for local development only: the port is reachable from this
+# machine alone. Set the variables (for example in .env) anywhere else.
+name: filings-rag
+
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_DB: filings
+      POSTGRES_USER: filings_owner
+      POSTGRES_PASSWORD: ${OWNER_DB_PASSWORD:-owner}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:-app}
+      EVAL_DB_PASSWORD: ${EVAL_DB_PASSWORD:-eval}
+    ports:
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      # Over TCP, because the temporary server that runs db/init only listens on a socket.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "filings_owner", "-d", "filings"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+volumes:
+  db-data:
