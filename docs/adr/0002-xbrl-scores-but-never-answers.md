@@ -17,5 +17,6 @@ XBRL facts are the reference that numeric Answers are checked against. If the sy
 - When Corpus Filings disagree, the most recently filed value is the expected one, unless the question names a Filing.
 - The same facts are also embedded in each Filing's HTML as invisible tags. The parser uses only text a reader can see, and only tests read the tags, to check that the parser got each figure, unit and date right.
 - A fact's sign can differ from the printed one. Apple prints tax payments on employee shares as (4,452), while the fact is positive. Scoring has to allow for this.
+- A fact's dates are occasionally wrong. Broadcom's 2025 Filing prints 858 million of revenue under fiscal 2024 but tags it as 2025. The printed figure is the one a reader sees, so it is the expected one.
 - Facts are matched on their Period's dates, not on the data's `fy` field, which appears to describe the Filing that reported the fact. Confirm this in Phase 1.
 - Some figures have no XBRL fact, or a company-specific tag. Their expected values are checked by hand.

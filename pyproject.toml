@@ -23,6 +23,9 @@ packages = ["src/filings_rag"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# Run with `uv run pytest -m corpus`. It needs the downloaded Filings.
+markers = ["corpus: checks the parser on every Filing in the Corpus"]
+addopts = "-m 'not corpus'"
 
 [tool.ruff]
 line-length = 100

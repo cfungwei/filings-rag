@@ -14,10 +14,10 @@ from dataclasses import dataclass, field
 from bs4 import BeautifulSoup, NavigableString, Tag, XMLParsedAsHTMLWarning
 
 # Items every 10-K must have. 1C was added for fiscal years ending on or after 15 Dec 2023,
-# and 9C and 16 are sometimes left out when there is nothing to report.
+# and 9B, 9C and 16 are sometimes left out when there is nothing to report.
 REQUIRED_ITEMS = {
     *("1", "1A", "1B", "2", "3", "4", "5", "6", "7", "7A", "8"),
-    *("9", "9A", "9B", "10", "11", "12", "13", "14", "15"),
+    *("9", "9A", "10", "11", "12", "13", "14", "15"),
 }
 
 BLOCK_TAGS = {"div", "p", "table", "ul", "ol", "li", "hr", "h1", "h2", "h3", "h4", "h5", "h6"}
@@ -25,6 +25,9 @@ ITEM_HEADING = re.compile(r"^item\s*(\d{1,2}[abc]?)\s*[.:—–-]\s*(.*)$", re.I
 NUMBER = re.compile(r"^[$€£¥]?\s*[(-]?\s*[$€£¥]?\s*(\d[\d,]*(\.\d+)?|\.\d+)\s*%?\s*\)?\s*%?$")
 UNITS = re.compile(r"\bin (?:millions|billions|thousands)\b[^):]*", re.IGNORECASE)
 YEAR = re.compile(r"^(19|20)\d\d$")
+# A marker such as "(a)" after a figure, pointing to a note. "(1)" is left out: it can be a figure.
+FOOTNOTE = re.compile(r"\s*\([a-z]\)$")
+FORM_TYPE = re.compile(r"(10-[KQ]|8-K|S-\d)(/A)?")
 DASH = re.compile(r"^[$€£¥]?\s*[—–-]\s*%?$")
 # The same header or footer on at least this many pages is page furniture, not content.
 MIN_REPEATS = 5
@@ -66,8 +69,8 @@ class _PageBreak:
 
 
 def parse_number(text: str) -> float | None:
-    """Read a printed figure. Brackets mean negative, and a dash means zero."""
-    text = text.strip()
+    """Read a printed figure. Brackets mean negative, a dash means zero, and notes are ignored."""
+    text = FOOTNOTE.sub("", text.strip())
     if DASH.match(text):
         return 0.0
     if not NUMBER.match(text):
@@ -86,8 +89,15 @@ def parse_filing(html: bytes) -> list[Item]:
         hidden.decompose()
 
     blocks: list[str | Table | _PageBreak] = []
+    started = False  # The cover and contents pages come before the first Item and are left out.
     for block in _blocks(soup.body):
-        blocks.extend(_read_table(block) if isinstance(block, Tag) else [block])
+        # Some companies print an Item heading as a small table.
+        text = _text(block) if isinstance(block, Tag) else block
+        started = started or (isinstance(text, str) and bool(ITEM_HEADING.match(text)))
+        if not isinstance(block, Tag):
+            blocks.append(block)
+        elif started:
+            blocks.extend(_read_table(block))
 
     blocks.append(_PageBreak())  # The last page ends without one.
 
@@ -113,8 +123,9 @@ def _check_items(numbers: list[str]) -> None:
 
 def _is_hidden(tag: Tag) -> bool:
     style = (tag.get("style") or "").replace(" ", "").lower()
-    # Hidden table cells and rows only set column widths, and the grid needs the cells.
-    return tag.name == "ix:header" or ("display:none" in style and tag.name not in ("td", "tr"))
+    # This includes table cells. A browser gives a hidden cell no column, so counting one would
+    # shift the rest of its row under the wrong headers.
+    return tag.name == "ix:header" or "display:none" in style
 
 
 def _text(node: Tag | NavigableString) -> str:
@@ -236,6 +247,9 @@ def _merge_symbols(row: list[_Cell]) -> list[_Cell]:
             merged[-1].text += cell.text
             merged[-1].end = cell.end
             merged[-1].sources += cell.sources
+        elif merged and _is_value(merged[-1]) and FOOTNOTE.fullmatch(cell.text):
+            merged[-1].text += f" {cell.text}"
+            merged[-1].end = cell.end
         elif prefix:
             merged.append(_Cell(prefix.start, cell.end, prefix.text + cell.text, cell.sources))
             prefix = None
@@ -256,7 +270,12 @@ def _read_table(html_table: Tag) -> list[Table] | list[str]:
     grid = _grid(html_table)
     body = [row for row in grid if not _is_value(row[0]) and any(map(_is_value, row[1:]))]
     figures = sum(_is_value(cell) for row in body for cell in row[1:])
-    if figures < 3 or figures < sum(len(row) - 1 for row in body) / 3:
+    # A list of exhibits has numbers in it, but they name documents.
+    is_exhibit_list = sum(bool(FORM_TYPE.fullmatch(c.text)) for row in grid for c in row) >= 3
+    # The numbers under a chart: one row, with the headers in the picture.
+    is_chart = len(body) == 1 and body[0] is grid[0]
+    too_few = figures < 3 or figures < sum(len(row) - 1 for row in body) / 3
+    if too_few or is_exhibit_list or is_chart:
         text = "\n".join(" ".join(cell.text for cell in row) for row in grid)
         return [text] if text else []
 
@@ -344,6 +363,11 @@ def _describe_tables(blocks: list[str | Table]) -> None:
             if len(block.columns) == len(blocks[i - 1].columns):
                 block.columns = blocks[i - 1].columns
         block.caption = "\n".join(filter(None, [above, block.caption]))
+        by_column = {found[0].strip() for c in block.columns if (found := UNITS.search(c))}
+        if len(by_column) > 1:
+            # Each header states its own units, so none of them carries to the next Table.
+            block.units = "; ".join(sorted(by_column))
+            continue
         inside = [block.caption, *block.columns, *(row.label for row in block.rows)]
         if found := UNITS.search("\n".join(inside)):
             units = found[0]

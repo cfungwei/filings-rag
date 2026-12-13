@@ -3,7 +3,7 @@ import json
 import httpx
 import pytest
 
-from filings_rag import edgar
+from filings_rag import corpus, edgar
 
 
 @pytest.fixture
@@ -36,10 +36,52 @@ def test_will_not_download_without_a_contact(requests, tmp_path, monkeypatch):
     assert not requests
 
 
-def test_lists_only_original_annual_reports(tmp_path, monkeypatch):
+@pytest.fixture
+def submissions(tmp_path, monkeypatch):
+    """Save filing lists for Apple: a recent one and an older one."""
     monkeypatch.setattr(edgar, "RAW", tmp_path)
-    recent = {"form": ["10-Q", "10-K", "10-K/A"], "accessionNumber": ["1", "2", "3"]}
-    path = tmp_path / "320193" / "submissions.json"
-    path.parent.mkdir()
-    path.write_text(json.dumps({"filings": {"recent": recent}}))
-    assert [r["accessionNumber"] for r in edgar.annual_reports(320193)] == ["2"]
+    folder = tmp_path / "320193"
+    folder.mkdir()
+
+    def save(recent, older):
+        filings = {"recent": _columns(recent), "files": [{"name": "older.json"}]}
+        (folder / "submissions.json").write_text(json.dumps({"filings": filings}))
+        (folder / "older.json").write_text(json.dumps(_columns(older)))
+
+    return save
+
+
+def _columns(rows):
+    names = ("form", "reportDate", "accessionNumber")
+    return {name: [row[i] for row in rows] for i, name in enumerate(names)}
+
+
+def test_lists_original_annual_reports_from_every_file(submissions):
+    submissions(
+        recent=[("10-Q", "2025-06-28", "1"), ("10-K", "2024-09-28", "2"), ("10-K/A", "", "3")],
+        older=[("8-K", "", "4"), ("10-K", "2023-09-30", "5")],
+    )
+    assert [r["accessionNumber"] for r in edgar.annual_reports(320193)] == ["2", "5"]
+
+
+def test_corpus_takes_one_filing_for_each_year(submissions):
+    submissions(
+        recent=[("10-K", "2026-09-26", "1"), ("10-K", "2025-09-27", "2")],
+        older=[
+            ("10-K", "2024-09-28", "3"),
+            ("10-K", "2023-09-30", "4"),
+            ("10-K", "2022-09-24", "5"),
+        ],
+    )
+    found = corpus.filings("AAPL")
+    assert [(f.filing_year, f.report["accessionNumber"]) for f in found] == [
+        (2023, "4"),
+        (2024, "3"),
+        (2025, "2"),
+    ]
+
+
+def test_corpus_stops_if_a_year_is_missing(submissions):
+    submissions(recent=[("10-K", "2025-09-27", "1")], older=[("10-K", "2023-09-30", "2")])
+    with pytest.raises(RuntimeError, match="AAPL"):
+        corpus.filings("AAPL")

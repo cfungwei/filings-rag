@@ -3,6 +3,7 @@
 import json
 import os
 import time
+from collections.abc import Iterator
 from pathlib import Path
 
 import httpx
@@ -33,12 +34,26 @@ def fetch(url: str, path: Path) -> bytes:
     return response.content
 
 
-def annual_reports(cik: int) -> list[dict]:
-    """List a company's recent 10-Ks, newest first. Amendments (10-K/A) are left out."""
-    url = f"https://data.sec.gov/submissions/CIK{cik:010d}.json"
-    recent = json.loads(fetch(url, RAW / str(cik) / "submissions.json"))["filings"]["recent"]
-    rows = [dict(zip(recent, values, strict=True)) for values in zip(*recent.values(), strict=True)]
-    return [row for row in rows if row["form"] == "10-K"]
+def annual_reports(cik: int) -> Iterator[dict]:
+    """Yield a company's 10-Ks, newest first. Amendments (10-K/A) are left out.
+
+    EDGAR lists recent submissions in one file and older ones in others, which are
+    downloaded only if the caller reads that far.
+    """
+    folder = RAW / str(cik)
+    url = "https://data.sec.gov/submissions/"
+    filings = json.loads(fetch(f"{url}CIK{cik:010d}.json", folder / "submissions.json"))["filings"]
+    yield from _annual_reports_in(filings["recent"])
+    for older in filings["files"]:
+        name = older["name"]
+        yield from _annual_reports_in(json.loads(fetch(url + name, folder / name)))
+
+
+def _annual_reports_in(columns: dict[str, list]) -> Iterator[dict]:
+    for values in zip(*columns.values(), strict=True):
+        row = dict(zip(columns, values, strict=True))
+        if row["form"] == "10-K":
+            yield row
 
 
 def filing_html(cik: int, report: dict) -> bytes:
