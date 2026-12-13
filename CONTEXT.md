@@ -34,7 +34,7 @@ The fixed, versioned set of Filings that questions are asked about. Changing whi
 _Avoid_: Dataset, index, knowledge base
 
 **XBRL fact**:
-A figure the company itself tagged in its Filing, with a concept, unit and Period. Used to score and to train, never shown to the Generator as a source.
+A figure the company itself tagged in its Filing, with a concept, unit and Period, and sometimes a breakdown such as a product or segment. Used to score and to train, never shown to the Generator as a source.
 _Avoid_: Ground truth, official number
 
 ### Answering

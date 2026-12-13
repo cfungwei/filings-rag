@@ -150,7 +150,7 @@ About 10–11 weeks at 10–15 hours a week. Phases 0–6 take about 7 and are a
 2. Stay within the SEC's limit of 10 requests a second, and cache raw files. The SEC asks for a contact in the User-Agent: read it from an environment variable and never commit it.
 3. Split each Filing by Item and extract Tables with captions, units and Periods. Never split a Table without repeating its headers.
 4. Store Filing year and Period as separate fields.
-5. Load XBRL facts, keeping only those reported in Corpus Filings.
+5. Load XBRL facts from the tags inside the Corpus Filings, and check them against the SEC's company-facts data.
 6. Test section splitting, table extraction and repeat runs on saved Filings.
 
 ### Phase 2: Gold set and baseline (week 3)

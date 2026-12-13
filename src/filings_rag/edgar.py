@@ -56,8 +56,23 @@ def _annual_reports_in(columns: dict[str, list]) -> Iterator[dict]:
             yield row
 
 
+def filing_url(cik: int, report: dict) -> str:
+    """Return the address of the main document of one entry from `annual_reports`."""
+    folder = report["accessionNumber"].replace("-", "")
+    return f"https://www.sec.gov/Archives/edgar/data/{cik}/{folder}/{report['primaryDocument']}"
+
+
 def filing_html(cik: int, report: dict) -> bytes:
-    """Return the main document of one entry from `annual_reports`."""
-    accession, name = report["accessionNumber"], report["primaryDocument"]
-    url = f"https://www.sec.gov/Archives/edgar/data/{cik}/{accession.replace('-', '')}/{name}"
-    return fetch(url, RAW / str(cik) / accession / name)
+    """Return that document."""
+    path = RAW / str(cik) / report["accessionNumber"] / report["primaryDocument"]
+    return fetch(filing_url(cik, report), path)
+
+
+def company_facts(cik: int) -> dict:
+    """Return the SEC's list of XBRL facts from all of a company's filings.
+
+    It has company-wide figures only, so `xbrl.read_facts` reads the Filings instead and the
+    tests compare the two.
+    """
+    url = f"https://data.sec.gov/api/xbrl/companyfacts/CIK{cik:010d}.json"
+    return json.loads(fetch(url, RAW / str(cik) / "companyfacts.json"))

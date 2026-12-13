@@ -5,7 +5,8 @@ Read `docs/PLAN.md` for the current phase, `CONTEXT.md` for terms and `docs/adr/
 ## Commands
 
 - `docker compose up -d --wait`: start the database, which the tests need
-- `uv run pytest`
+- `uv run pytest`, and `uv run pytest -m corpus` after changing the parser (needs the downloaded Filings)
+- `uv run --env-file .env ingest`: download and load whatever is missing
 - `uv run ruff check` and `uv run ruff format`
 
 ## Rules

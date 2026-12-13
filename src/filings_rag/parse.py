@@ -1,8 +1,8 @@
 """Split a Filing's HTML into Items, each a list of paragraphs and Tables.
 
 Only text a reader can see is used. Filings also carry hidden XBRL tags that name and date
-every figure. Reading those here would leak the answer key (docs/adr/0002), so only the tests
-look at them.
+every figure. Reading those here would leak the answer key (docs/adr/0002), so this module
+never looks at them.
 """
 
 import re

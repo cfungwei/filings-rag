@@ -26,6 +26,10 @@ class Filing:
     filing_year: int
     report: dict  # EDGAR's entry for the Filing
 
+    @property
+    def url(self) -> str:
+        return edgar.filing_url(COMPANIES[self.ticker], self.report)
+
     def html(self) -> bytes:
         return edgar.filing_html(COMPANIES[self.ticker], self.report)
 
